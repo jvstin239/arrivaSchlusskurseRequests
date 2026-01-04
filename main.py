@@ -196,26 +196,28 @@ for ariva_url in url_list:
             s.cookies.update(c)
 
         driver.quit()
+    try:
+        with s.get(ariva_url, stream = True) as r:
+            r.raise_for_status()
 
-    with s.get(ariva_url, stream = True) as r:
-        r.raise_for_status()
+            filename = "downloaded_file"
+            cd = r.headers.get('Content-Disposition')
+            if cd and "filename=" in cd:
+                filename = cd.split("filename=")[-1].strip('"')
 
-        filename = "downloaded_file"
-        cd = r.headers.get('Content-Disposition')
-        if cd and "filename=" in cd:
-            filename = cd.split("filename=")[-1].strip('"')
+            file_path = download_dir / filename
 
-        file_path = download_dir / filename
+            with open(file_path, "wb") as f:
+                for chunk in r.iter_content(8192):
+                    if chunk:
+                        f.write(chunk)
+    except:
+        continue
 
-        with open(file_path, "wb") as f:
-            for chunk in r.iter_content(8192):
-                if chunk:
-                    f.write(chunk)
-
-    time.sleep(0.01)
+    #time.sleep(0.01)
     i = i + 1
     if(i % 500 == 0):
-        time.sleep(10)
+        time.sleep(4)
 
 
 ## ab hier Dateien Verarbeitung
@@ -227,16 +229,19 @@ csv_files = list(folder.glob("*.csv"))
 print(str(len(csv_files)) + " Dateien im Ordner")
 time.sleep(3)
 for file in csv_files:
-    wkn = file.name.split("_")[1]
-    df = pd.read_csv(
-        file,
-        sep = ";",
-        encoding="utf-8"
-    )
-    df["WKN"] = wkn
-    dfs.append(df)
-    file.unlink()
+    try:
+        wkn = file.name.split("_")[1]
+        df = pd.read_csv(
+            file,
+            sep = ";",
+            encoding="utf-8"
+        )
+        df["WKN"] = wkn
+        dfs.append(df)
+        file.unlink()
+    except:
+        continue
 
 df_all = pd.concat(dfs, ignore_index=True)
-df_all.to_csv("//Master/F/User/Microsoft Excel/Privat/Börse/historische_Kurse" + "/historic_all_" + datetime.now().strftime("%Y-%m-%d%H%M") + ".csv", sep=";", encoding="utf-8", index=False)
+df_all.to_csv("//Master/F/User/Microsoft Excel/Privat/Börse/historische_Kurse" + "/historic_all_" + datetime.now().strftime("%Y-%m-%d%H%M") + ".csv", sep=";", encoding="utf-8", index=False, decimal = "," , na_rep = "0")
 #df_all.to_csv("/Users/justinwild/Downloads/historic_all" + datetime.now().strftime("%Y-%m-%d%H%M") + ".csv", sep=";", encoding="utf-8", index=False)
